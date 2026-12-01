@@ -113,7 +113,7 @@ comfy-run run txt2img --prompt "a blue whale at dawn" --no-wait
 
 | 코드 | 의미 | 할 일 |
 |---|---|---|
-| `active_job_limit` | 대기 · 실행 중 작업이 한도(3개)에 찼다 | 앞 작업을 `wait <job>` 로 끝까지 기다린 뒤 다시 실행 |
+| `active_job_limit` | 대기 · 실행 중 작업이 한도에 찼다(외부 사용자 기본 20개) | 앞 작업을 `wait <job>` 로 끝까지 기다린 뒤 다시 실행 |
 | `upload_rate_limit` | 1분 업로드 횟수 초과 | 잠시 뒤 다시 실행 |
 | `upload_quota` | 최근 3일 업로드 용량 · 개수 초과 | 3일이 지나 정리되길 기다리거나 파일 수를 줄인다. 급하면 ComfyUI 운영자에게 문의 |
 | `upload_too_large` | 파일 하나가 크기 한도 초과 | 파일을 줄여 다시 올린다 |
