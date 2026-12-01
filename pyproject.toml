@@ -1,0 +1,19 @@
+[project]
+name = "comfy-run"
+description = "Run verified ComfyUI presets from the command line"
+requires-python = ">=3.10"
+dependencies = []
+dynamic = ["version"]
+
+[project.scripts]
+comfy-run = "comfy_run.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/comfy_run/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/comfy_run"]

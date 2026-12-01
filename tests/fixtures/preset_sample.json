@@ -1,0 +1,103 @@
+{
+ "description": "샘플 프리셋. 테스트 전용.\n둘째 줄 설명",
+ "params": {
+  "prompt": {
+   "node": "6",
+   "input": "text",
+   "required": true,
+   "description": "그릴 내용"
+  },
+  "seed": {
+   "node": "3",
+   "input": "seed",
+   "default": "random"
+  },
+  "width": {
+   "node": "5",
+   "input": "width",
+   "description": "가로 px"
+  },
+  "sampler": {
+   "node": "3",
+   "input": "sampler_name"
+  },
+  "image": {
+   "node": "10",
+   "input": "image",
+   "description": "입력 이미지"
+  },
+  "video": {
+   "node": "11",
+   "input": "file"
+  }
+ },
+ "workflow": {
+  "3": {
+   "class_type": "KSampler",
+   "inputs": {
+    "seed": 1,
+    "steps": 20,
+    "cfg": 8.0,
+    "sampler_name": "euler",
+    "scheduler": "normal",
+    "denoise": 1.0,
+    "model": [
+     "4",
+     0
+    ],
+    "positive": [
+     "6",
+     0
+    ],
+    "negative": [
+     "7",
+     0
+    ],
+    "latent_image": [
+     "5",
+     0
+    ]
+   }
+  },
+  "5": {
+   "class_type": "EmptyLatentImage",
+   "inputs": {
+    "width": 1024,
+    "height": 1024,
+    "batch_size": 1
+   }
+  },
+  "6": {
+   "class_type": "CLIPTextEncode",
+   "inputs": {
+    "text": "placeholder",
+    "clip": [
+     "4",
+     1
+    ]
+   }
+  },
+  "7": {
+   "class_type": "CLIPTextEncode",
+   "inputs": {
+    "text": "",
+    "clip": [
+     "4",
+     1
+    ]
+   }
+  },
+  "10": {
+   "class_type": "LoadImage",
+   "inputs": {
+    "image": "example.png"
+   }
+  },
+  "11": {
+   "class_type": "LoadVideo",
+   "inputs": {
+    "file": "clip.mp4"
+   }
+  }
+ }
+}
