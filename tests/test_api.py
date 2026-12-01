@@ -65,6 +65,27 @@ class GatewayTest(unittest.TestCase):
         handler, _ = self.call(200, "{}", headers={"CF-Access-Client-Id": "i"})
         self.assertEqual(handler.seen.get("cf-access-client-id"), "i")
 
+    def test_user_agent_on_json_request(self):
+        from comfy_run import __version__
+        handler, _ = self.call(200, "{}", headers={"CF-Access-Client-Id": "i"})
+        self.assertEqual(handler.seen.get("user-agent"), f"comfy-run/{__version__}")
+        self.assertEqual(handler.seen.get("cf-access-client-id"), "i")
+
+    def test_user_agent_on_upload(self):
+        import tempfile
+        from pathlib import Path
+        from comfy_run import __version__
+        server, handler, api = serve(200, "{}", headers={"CF-Access-Client-Id": "i"})
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                f = Path(d) / "a.png"
+                f.write_bytes(b"x")
+                api.upload(f, "sub")
+        finally:
+            server.shutdown(); server.server_close()
+        self.assertEqual(handler.seen.get("user-agent"), f"comfy-run/{__version__}")
+        self.assertEqual(handler.seen.get("cf-access-client-id"), "i")
+
     def test_gateway_error_shows_message(self):
         e = self.fail(429, '{"error":{"code":"active_job_limit","message":"M","hint":"H"}}')
         self.assertIsInstance(e, GatewayError)

@@ -12,6 +12,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
 
+from comfy_run import __version__
+
+# Cloudflare 가 기본 Python-urllib User-Agent 를 막으므로 자체 User-Agent 를 보낸다.
+USER_AGENT = f"comfy-run/{__version__}"
+
 
 class ComfyRunError(Exception):
     """사용자에게 보여 줄 에러. main 이 잡아 stderr 에 출력하고 exit_code 로 끝낸다."""
@@ -55,7 +60,7 @@ class Api:
     def __init__(self, base_url: str, timeout: float = 30.0, headers: dict[str, str] | None = None):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
-        self.headers = dict(headers or {})
+        self.headers = {"User-Agent": USER_AGENT, **(headers or {})}
 
     # 공개 메서드
 
