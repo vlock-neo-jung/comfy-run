@@ -81,9 +81,10 @@ class GatewayTest(unittest.TestCase):
         self.assertEqual(e.message, "서버가 인증을 거부했습니다 (HTTP 403)")
         self.assertIn("--access-client-id", e.hint)
 
-    def test_401_gateway_body_is_auth_failed(self):
-        e = self.fail(401, '{"error":{"code":"unauthorized","message":"M"}}')
-        self.assertIsInstance(e, AuthFailed)
+    def test_401_gateway_body_is_gateway_error(self):
+        e = self.fail(401, '{"error":{"code":"unauthorized","message":"M","hint":"H"}}')
+        self.assertIsInstance(e, GatewayError)
+        self.assertEqual((e.code, e.message, e.hint, e.status), ("unauthorized", "M", "H", 401))
 
     def test_530_is_connection_failed(self):
         e = self.fail(530, "<html>x</html>")

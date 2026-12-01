@@ -51,9 +51,9 @@ def save_config(path: Path, url: str, access: tuple[str, str] | None) -> None:
     # Secret 이 있으면 처음부터 600 으로 만든다(만든 뒤 chmod 하면 잠깐 열려 있다)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600 if access else 0o666)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
+        if access:
+            os.fchmod(fd, 0o600)  # 이미 있던 파일의 권한도 쓰기 전에 맞춘다
         f.write(json.dumps(data) + "\n")
-    if access:
-        os.chmod(path, 0o600)  # 이미 있던 파일의 권한도 맞춘다
 
 
 def _read_file(path: Path) -> dict:

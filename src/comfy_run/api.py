@@ -125,8 +125,7 @@ def _classify(status: int, body: Any, path: str) -> ComfyRunError:
         hint = err.get("hint") if isinstance(err.get("hint"), str) else None
         if err["code"] == "comfyui_unavailable":
             return ConnectionFailed(err["message"], hint)
-        if status not in (401, 403):
-            return GatewayError(status, err["code"], err["message"], hint)
+        return GatewayError(status, err["code"], err["message"], hint)
     if status in (401, 403):
         return AuthFailed(
             f"서버가 인증을 거부했습니다 (HTTP {status})",

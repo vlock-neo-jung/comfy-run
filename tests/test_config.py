@@ -44,6 +44,11 @@ class ConfigTest(unittest.TestCase):
                          {"url": "https://g", "access_client_id": "i", "access_client_secret": "s"})
         self.assertEqual(p.stat().st_mode & 0o777, 0o600)
 
+    def test_save_config_tightens_existing_file_mode(self):
+        p = self.tmp / "c.json"; p.write_text("{}"); p.chmod(0o644)
+        save_config(p, "https://g", ("i", "s"))
+        self.assertEqual(p.stat().st_mode & 0o777, 0o600)
+
     def test_save_config_without_access_drops_old_secret(self):
         p = self.tmp / "c.json"; save_config(p, "https://g", ("i", "s"))
         save_config(p, "http://h:7005", None)
