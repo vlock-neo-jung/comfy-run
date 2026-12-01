@@ -19,11 +19,14 @@ PROGRESS_EVERY = 10.0
 MAX_CONNECTION_RETRIES = 5
 
 
-def submit(api: Api, workflow: dict, specs: dict[str, ParamSpec], preset: str | None = None) -> str:
-    prompt_id = str(uuid.uuid4())
+def submit(api: Api, workflow: dict, specs: dict[str, ParamSpec], preset: str | None = None,
+           job_id: str | None = None, extra: dict | None = None) -> str:
+    prompt_id = job_id or str(uuid.uuid4())
+    body = {"prompt": workflow, "client_id": uuid.uuid4().hex, "prompt_id": prompt_id}
+    if extra:
+        body["extra_data"] = {"comfy_run": extra}
     try:
-        res = api.post_json("/prompt", {"prompt": workflow, "client_id": uuid.uuid4().hex,
-                                        "prompt_id": prompt_id})
+        res = api.post_json("/prompt", body)
     except ConnectionFailed as e:
         raise ComfyRunError(e.message, hint=f"요청이 서버에 들어갔을 수 있습니다. "
                                             f"연결이 돌아오면 comfy-run status {prompt_id} 로 확인하세요") from None
@@ -168,8 +171,7 @@ def _download_all(api: Api, job_id: str, job: dict, outputs: list[dict], out_dir
             where = f"{subfolder}/{item['filename']}" if subfolder else item["filename"]
             raise ComfyRunError(
                 f"서버에 결과 파일이 없습니다: {where}",
-                hint="같은 입력의 이전 결과를 서버 캐시에서 재사용했는데 그 파일이 지워졌습니다. "
-                     "입력을 조금 바꿔 다시 실행하거나 ComfyUI 운영자에게 알리세요",
+                hint="3일 보관 기간이 지났을 수 있습니다. 다시 실행하세요",
             ) from None
         files.append(str(dest))
     if not files:

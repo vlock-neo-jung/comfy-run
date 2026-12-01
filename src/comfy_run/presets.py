@@ -23,6 +23,7 @@ class Preset:
     description: str
     params: dict[str, dict]
     workflow: dict
+    local: bool = False
 
 
 @dataclass
@@ -56,7 +57,9 @@ def load_preset(api: Api, source: str) -> Preset:
             data = json.loads(local.read_text(encoding="utf-8"))
         except ValueError as e:
             raise ComfyRunError(f"프리셋 파일이 올바른 JSON 이 아닙니다: {source} ({e})") from None
-        return _to_preset(local.stem, data)
+        preset = parse_preset(local.stem, data)
+        preset.local = True
+        return preset
     if "/" in source or source.endswith(".json"):
         raise ComfyRunError(f"프리셋 파일을 찾을 수 없습니다: {source}",
                             hint="프리셋 이름은 comfy-run list 로 확인하세요")
@@ -67,7 +70,7 @@ def load_preset(api: Api, source: str) -> Preset:
             raise ComfyRunError(f"프리셋이 없습니다: {source}",
                                 hint="comfy-run list 로 사용 가능한 프리셋을 확인하세요") from None
         raise
-    return _to_preset(source, data)
+    return parse_preset(source, data)
 
 
 def list_presets(api: Api) -> list[tuple[str, str]]:
@@ -121,10 +124,7 @@ def format_describe(preset: Preset, specs: dict[str, ParamSpec]) -> str:
     return "\n".join(lines)
 
 
-# 내부
-
-
-def _to_preset(name: str, data: Any) -> Preset:
+def parse_preset(name: str, data: Any) -> Preset:
     if not isinstance(data, dict) or not isinstance(data.get("workflow"), dict):
         raise internal_error(f"{name}: workflow 가 없습니다")
     params = data.get("params") or {}
@@ -132,6 +132,9 @@ def _to_preset(name: str, data: Any) -> Preset:
         raise internal_error(f"{name}: params 형식이 잘못되었습니다")
     return Preset(name=name, description=str(data.get("description", "")),
                   params=params, workflow=data["workflow"])
+
+
+# 내부
 
 
 def _build_spec(preset: Preset, name: str, cfg: dict, object_info: dict[str, dict]) -> ParamSpec:

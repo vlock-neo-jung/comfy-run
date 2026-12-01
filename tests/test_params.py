@@ -11,6 +11,16 @@ from comfy_run.presets import build_specs
 from test_presets import FIX, sample_preset
 
 
+class PrefixOutputsTest(unittest.TestCase):
+    def test_prefix_outputs(self):
+        from comfy_run.params import prefix_outputs
+        wf = {"9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "txt2img"}}, "1": {"inputs": {"text": "a"}}}
+        out = prefix_outputs(wf, "comfy-run/J")
+        self.assertEqual(out["9"]["inputs"]["filename_prefix"], "comfy-run/J/txt2img")
+        self.assertEqual(wf["9"]["inputs"]["filename_prefix"], "txt2img")
+        self.assertNotIn("filename_prefix", out["1"]["inputs"])
+
+
 class ParamsTest(unittest.TestCase):
     def setUp(self):
         self._dir = tempfile.TemporaryDirectory()

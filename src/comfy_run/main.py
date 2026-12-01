@@ -7,6 +7,7 @@ import json
 import os
 import random
 import sys
+import uuid
 from pathlib import Path
 from urllib.parse import quote
 
@@ -14,7 +15,7 @@ from comfy_run import __version__
 from comfy_run.api import Api, ComfyRunError
 from comfy_run.config import access_headers, default_config_path, resolve_access, resolve_url, save_config
 from comfy_run.jobs import get_job, queue_position, submit, wait
-from comfy_run.params import apply_values, parse_param_args, resolve_values
+from comfy_run.params import apply_values, parse_param_args, prefix_outputs, resolve_values
 from comfy_run.presets import fetch_specs, format_describe, list_presets, load_preset
 from comfy_run.update import min_version_notice, run_update
 
@@ -175,13 +176,18 @@ def cmd_run(api: Api, args) -> int:
     specs = fetch_specs(api, preset)
     raw = parse_param_args(tokens, specs)
     values = resolve_values(specs, raw, random.SystemRandom())
+    job_id = str(uuid.uuid4())
     for name, value in values.items():
         if isinstance(value, Path):
-            uploaded = api.upload(value, UPLOAD_SUBFOLDER)
+            uploaded = api.upload(value, UPLOAD_SUBFOLDER, name=f"{job_id}-{value.name}")
             sub = uploaded.get("subfolder") or ""
             values[name] = f"{sub}/{uploaded['name']}" if sub else uploaded["name"]
-    workflow = apply_values(preset.workflow, specs, values)
-    job_id = submit(api, workflow, specs, preset=preset.name)
+    workflow = prefix_outputs(apply_values(preset.workflow, specs, values),
+                              f"{UPLOAD_SUBFOLDER}/{job_id}")
+    extra: dict = {"params": values}
+    if not preset.local:
+        extra["preset"] = preset.name
+    job_id = submit(api, workflow, specs, preset=preset.name, job_id=job_id, extra=extra)
     progress(f"작업 ID: {job_id}")
     if no_wait:
         emit_json({"job": job_id, "status": "queued", "queue_position": queue_position(api, job_id)})

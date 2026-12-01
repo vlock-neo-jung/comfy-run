@@ -67,10 +67,10 @@ class Api:
         raw = self._request("POST", path, data, {"Content-Type": "application/json"})
         return _parse_json(raw, path)
 
-    def upload(self, local_path: Path, subfolder: str) -> dict:
+    def upload(self, local_path: Path, subfolder: str, name: str | None = None) -> dict:
         boundary = uuid.uuid4().hex
         content_type = mimetypes.guess_type(local_path.name)[0] or "application/octet-stream"
-        filename = local_path.name.replace('"', "%22").replace("\r", "").replace("\n", "")
+        filename = (name or local_path.name).replace('"', "%22").replace("\r", "").replace("\n", "")
         parts = [
             _form_field(boundary, "subfolder", subfolder),
             _form_field(boundary, "type", "input"),

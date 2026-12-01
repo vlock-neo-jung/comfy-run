@@ -111,6 +111,16 @@ def apply_values(workflow: dict, specs: dict[str, ParamSpec], values: dict[str, 
     return out
 
 
+def prefix_outputs(workflow: dict, prefix: str) -> dict:
+    """모든 노드의 문자열 filename_prefix 앞에 `<prefix>/` 를 붙인 복사본."""
+    out = copy.deepcopy(workflow)
+    for node in out.values():
+        inputs = node.get("inputs") if isinstance(node, dict) else None
+        if isinstance(inputs, dict) and isinstance(inputs.get("filename_prefix"), str):
+            inputs["filename_prefix"] = f"{prefix}/{inputs['filename_prefix']}"
+    return out
+
+
 def _check_range(spec: ParamSpec, value):
     if spec.minimum is not None and value < spec.minimum:
         raise ComfyRunError(f"--{spec.name}: 최소 {spec.minimum}")

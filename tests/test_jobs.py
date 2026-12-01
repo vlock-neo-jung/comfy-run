@@ -62,7 +62,7 @@ class JobsTest(unittest.TestCase):
         api.download = gone
         with self.assertRaises(ComfyRunError) as cm: wait(api, "j1", 90, self.tmp, None, lambda m: None, clock=self.clock, sleep=self.sleep)
         self.assertIn("s/a.png", cm.exception.message)
-        self.assertIn("캐시", cm.exception.hint)
+        self.assertIn("3일 보관 기간이 지났을 수 있습니다", cm.exception.hint)
 
     def test_wait_retries_connection_errors(self):
         answers = iter([ConnectionFailed("x"), ConnectionFailed("x"), {"status": "completed", "outputs": {}}])
@@ -114,6 +114,13 @@ class JobsTest(unittest.TestCase):
         api = FakeApi(get={"/api/jobs/typo": HttpError(404, {})})
         with self.assertRaises(ComfyRunError) as cm: wait(api, "typo", 90, self.tmp, None, lambda m: None, clock=self.clock, sleep=self.sleep)
         self.assertIn("작업 없음", cm.exception.message)
+
+    def test_submit_sends_job_id_and_extra(self):
+        api = FakeApi(post={"/prompt": {"prompt_id": "J", "number": 1, "node_errors": {}}})
+        submit(api, {"1": {}}, {}, job_id="J", extra={"params": {"a": 1}})
+        body = api.posts[0][1]
+        self.assertEqual(body["prompt_id"], "J")
+        self.assertEqual(body["extra_data"], {"comfy_run": {"params": {"a": 1}}})
 
     def test_submit_returns_id(self):
         api = FakeApi(post={"/prompt": {"prompt_id": "abc", "number": 1, "node_errors": {}}})

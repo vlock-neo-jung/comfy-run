@@ -103,13 +103,40 @@ class RunCommandTest(unittest.TestCase):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             code = cmd_run(self.api, self.args)
         self.assertEqual(code, 0)
-        self.assertEqual(self.api.uploads, [(self.photo, "comfy-run")])
-        wf = self.api.posts[0][1]["prompt"]
-        self.assertEqual(wf["10"]["inputs"]["image"], "comfy-run/테스트 사진.png")
+        body = self.api.posts[0][1]
+        job = body["prompt_id"]
+        self.assertEqual(self.api.uploads, [(self.photo, "comfy-run", f"{job}-테스트 사진.png")])
+        wf = body["prompt"]
+        self.assertEqual(wf["10"]["inputs"]["image"], f"comfy-run/{job}-테스트 사진.png")
         self.assertEqual(wf["6"]["inputs"]["text"], 'a "fox", red')
         self.assertIsInstance(wf["3"]["inputs"]["seed"], int)
         res = json.loads(out.getvalue())
         self.assertEqual((res["status"], res["files"]), ("success", [str(self.tmp / "out" / "o.png")]))
+
+    def test_run_uses_job_id_everywhere(self):
+        from comfy_run.main import cmd_run
+        from test_presets import FIX
+        data = json.loads((FIX / "preset_sample.json").read_text())
+        data["workflow"]["99"] = {"class_type": "SaveImage", "inputs": {"filename_prefix": "rmbg"}}
+        self.api.get["/api/userdata/presets%2Fpreset_sample.json"] = data
+        self.args.preset = "preset_sample"
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            cmd_run(self.api, self.args)
+        body = self.api.posts[0][1]
+        job = body["prompt_id"]
+        self.assertEqual(self.api.uploads[0][1:], ("comfy-run", f"{job}-테스트 사진.png"))
+        saves = [n for n in body["prompt"].values() if "filename_prefix" in n.get("inputs", {})]
+        self.assertEqual([n["inputs"]["filename_prefix"] for n in saves], [f"comfy-run/{job}/rmbg"])
+        comfy_run = body["extra_data"]["comfy_run"]
+        self.assertEqual(comfy_run["preset"], "preset_sample")
+        self.assertEqual(comfy_run["params"]["image"], f"comfy-run/{job}-테스트 사진.png")
+
+    def test_local_preset_runs_without_preset_name(self):
+        from comfy_run.main import cmd_run
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = cmd_run(self.api, self.args)
+        self.assertEqual(code, 0)
+        self.assertNotIn("preset", self.api.posts[0][1]["extra_data"]["comfy_run"])
 
     def test_run_prints_job_id_to_stderr(self):
         from comfy_run.main import cmd_run

@@ -16,7 +16,7 @@ class FakeApi:
         self.post = dict(post or {})
         self.gets: list[str] = []
         self.posts: list[tuple[str, dict]] = []
-        self.uploads: list[tuple[Path, str]] = []
+        self.uploads: list[tuple[Path, str, str | None]] = []
         self.downloads: list[tuple[str, str, str, Path]] = []
 
     def get_json(self, path, params=None):
@@ -28,9 +28,9 @@ class FakeApi:
         self.posts.append((path, body))
         return self._answer(self.post, path)
 
-    def upload(self, local_path, subfolder):
-        self.uploads.append((Path(local_path), subfolder))
-        return {"name": Path(local_path).name, "subfolder": subfolder, "type": "input"}
+    def upload(self, local_path, subfolder, name=None):
+        self.uploads.append((Path(local_path), subfolder, name))
+        return {"name": name or Path(local_path).name, "subfolder": subfolder, "type": "input"}
 
     def download(self, filename, subfolder, type_, dest):
         self.downloads.append((filename, subfolder, type_, Path(dest)))
