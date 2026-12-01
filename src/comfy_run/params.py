@@ -145,7 +145,8 @@ def validate_values(specs: dict[str, ParamSpec], values: dict[str, Any]) -> dict
                 raise ParamError(f"{shown} - 정수가 필요합니다", "invalid_param")
             _check_range(spec, value, name)
         elif spec.kind == "FLOAT":
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                    or (isinstance(value, float) and not math.isfinite(value)):
                 raise ParamError(f"{shown} - 유한한 숫자가 필요합니다", "invalid_param")
             _check_range(spec, value, name)
         elif spec.kind == "BOOL":
@@ -155,10 +156,15 @@ def validate_values(specs: dict[str, ParamSpec], values: dict[str, Any]) -> dict
             if not isinstance(value, str):
                 raise ParamError(f"{shown} - 문자열이 필요합니다", "invalid_param")
         elif spec.kind == "CHOICE":
-            if spec.options and value not in spec.options:
-                shown_opts = ", ".join(str(o) for o in spec.options[:MAX_HINT_OPTIONS])
+            options = spec.options or []
+            if options:
+                ok = any(type(value) is type(o) and value == o for o in options)
+            else:
+                ok = isinstance(value, str)
+            if not ok:
+                shown_opts = ", ".join(str(o) for o in options[:MAX_HINT_OPTIONS])
                 raise ParamError(f"{shown} - 허용되지 않는 값입니다", "invalid_param",
-                                 hint=f"선택지: {shown_opts}")
+                                 hint=f"선택지: {shown_opts}" if options else None)
         else:
             raise ParamError(f"{name}: 알 수 없는 파라미터 종류 {spec.kind}", "invalid_param")
     return values

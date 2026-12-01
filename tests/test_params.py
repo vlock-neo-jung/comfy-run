@@ -127,6 +127,8 @@ class ValidateValuesTest(unittest.TestCase):
             "prompt": ParamSpec(name="prompt", kind="TEXT", **base),
             "flag": ParamSpec(name="flag", kind="BOOL", **base),
             "mode": ParamSpec(name="mode", kind="CHOICE", **{**base, "options": ["a", "b"]}),
+            "num": ParamSpec(name="num", kind="CHOICE", **{**base, "options": [0, 1]}),
+            "free": ParamSpec(name="free", kind="CHOICE", **{**base, "options": []}),
         }
 
     def test_coerce_out_of_range_is_param_error(self):
@@ -153,7 +155,16 @@ class ValidateValuesTest(unittest.TestCase):
                  ({"flag": 1, "image": "x"}, "invalid_param"),
                  ({"prompt": 5, "image": "x"}, "invalid_param"),
                  ({"mode": "c", "image": "x"}, "invalid_param"),
-                 ({"image": 3}, "invalid_param")]
+                 ({"image": 3}, "invalid_param"),
+                 ({"scale": 10**400, "image": "x"}, "param_out_of_range"),
+                 ({"steps": 10**400, "image": "x"}, "param_out_of_range"),
+                 ({"steps": -10**400, "image": "x"}, "param_out_of_range"),
+                 ({"mode": 1, "image": "x"}, "invalid_param"),
+                 ({"mode": True, "image": "x"}, "invalid_param"),
+                 ({"num": True, "image": "x"}, "invalid_param"),
+                 ({"num": 1.0, "image": "x"}, "invalid_param"),
+                 ({"free": {"a": 1}, "image": "x"}, "invalid_param"),
+                 ({"free": ["a"], "image": "x"}, "invalid_param")]
         for values, code in cases:
             with self.subTest(values=values):
                 with self.assertRaises(ParamError) as cm:
