@@ -25,7 +25,11 @@ DISABLE_TELEMETRY=1 npx skills add vlock-neo-jung/comfy-run -g --skill comfy-run
 comfy-run setup --url <받은 주소>
 ```
 
-ComfyUI 운영자에게 Access 값(Client ID · Client Secret)도 받았다면 `--access-client-id <ID> --access-client-secret <Secret>` 를 `setup` 에 더한다.
+ComfyUI 운영자에게 Access 값(Client ID · Client Secret)도 받았다면 `--access-client-id <ID> --access-client-secret <Secret>` 를 `setup` 에 더한다. 환경변수 `COMFY_RUN_ACCESS_CLIENT_ID` · `COMFY_RUN_ACCESS_CLIENT_SECRET` 로도 줄 수 있다.
+
+```bash
+comfy-run setup --url https://<게이트웨이 주소> --access-client-id <ID> --access-client-secret <Secret>
+```
 
 ComfyUI 와 같은 장비에서는 `setup` 이 필요 없다(기본 `http://127.0.0.1:7005`).
 
@@ -69,6 +73,7 @@ comfy-run wait <job> -o ./out
 - 오디오는 `ffprobe` 로 길이를 확인한다. 소리는 직접 들을 수 없으므로 사용자에게 들어 보라고 알린다.
 - 3D 는 GLB 와 함께 저장된 미리보기 PNG 를 본다.
 - 결과 파일 경로를 사용자에게 알린다.
+- 원격 서버의 결과 파일은 3일 뒤 서버에서 지워진다. 필요한 결과는 `run` · `wait` 로 바로 받아 두고, 3일이 지난 작업은 다시 실행한다.
 
 ## 6. 여러 개 실행
 
@@ -99,6 +104,26 @@ comfy-run run txt2img --prompt "a blue whale at dawn" --no-wait
 | 할 일에 맞는 프리셋이 없음 | ComfyUI 운영자에게 프리셋 추가를 요청하라고 사용자에게 안내 |
 | `서버에 결과 파일이 없습니다` | 입력을 조금 바꿔 재실행 |
 | `알림: ... comfy-run update 를 실행하세요` | `comfy-run update` 실행 후 재시도 |
+
+### 원격 서버(게이트웨이) 오류
+
+원격 서버가 요청을 거절하면 stderr 에 서버의 메시지와 `힌트:` 가 나온다. 오류 코드별로 이렇게 한다.
+
+| 코드 | 의미 | 할 일 |
+|---|---|---|
+| `active_job_limit` | 대기 · 실행 중 작업이 한도(3개)에 찼다 | 앞 작업을 `wait <job>` 로 끝까지 기다린 뒤 다시 실행 |
+| `upload_rate_limit` | 1분 업로드 횟수 초과 | 잠시 뒤 다시 실행 |
+| `upload_quota` | 최근 3일 업로드 용량 · 개수 초과 | 3일이 지나 정리되길 기다리거나 파일 수를 줄인다. 급하면 ComfyUI 운영자에게 문의 |
+| `upload_too_large` | 파일 하나가 크기 한도 초과 | 파일을 줄여 다시 올린다 |
+| `media_too_large` | 이미지 크기 · 영상 길이 초과 | 해상도를 줄이거나 영상을 잘라 다시 실행 |
+| `param_out_of_range` | 파라미터 값이 허용 범위 밖 | `describe` 에 적힌 범위 안의 값으로 다시 실행 |
+| `invalid_param` | 파라미터 값이 잘못됨 | `describe` 를 다시 보고 값을 고친다 |
+| `unknown_preset` | 이 서버에 없는 프리셋(로컬 프리셋 파일은 쓸 수 없다) | `comfy-run list` 로 등록된 이름 확인 |
+| `invalid_file` | 파일 파라미터 값이 잘못됨 | 서버에서 받은 값을 넣지 말고 로컬 파일 경로를 주어 직접 올린다 |
+| `server_disk_full` | 서버 저장 공간 부족 | 재시도하지 않는다. 사용자에게 ComfyUI 운영자에게 알리라고 안내 |
+| `unauthorized` | 인증 실패 | Access 값(Client ID · Client Secret)을 확인해 `comfy-run setup` 을 다시 실행. 계속 실패하면 사용자에게 안내 |
+| `not_found` | 작업 · 결과가 없다 | 작업 ID 를 확인. 3일이 지났다면 다시 실행 |
+| `comfyui_unavailable` | 게이트웨이 뒤의 ComfyUI 가 응답하지 않는다 | 잠시 뒤 한 번 다시 시도하고, 계속되면 사용자에게 ComfyUI 운영자 문의를 안내 |
 
 ## 8. 금지
 
