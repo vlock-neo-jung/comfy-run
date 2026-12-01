@@ -31,6 +31,8 @@ ComfyUI 운영자에게 Access 값(Client ID · Client Secret)도 받았다면 `
 comfy-run setup --url https://<게이트웨이 주소> --access-client-id <ID> --access-client-secret <Secret>
 ```
 
+Secret 은 사용자가 자기 터미널에서 직접 넣게 하고, 에이전트는 그 값을 명령 출력 · 대화 · 파일 · 커밋에 옮겨 적지 않는다. 환경변수(`COMFY_RUN_ACCESS_CLIENT_ID` · `COMFY_RUN_ACCESS_CLIENT_SECRET`)로 줘도 된다.
+
 ComfyUI 와 같은 장비에서는 `setup` 이 필요 없다(기본 `http://127.0.0.1:7005`).
 
 ## 2. 프리셋 찾기
@@ -121,7 +123,7 @@ comfy-run run txt2img --prompt "a blue whale at dawn" --no-wait
 | `unknown_preset` | 이 서버에 없는 프리셋(로컬 프리셋 파일은 쓸 수 없다) | `comfy-run list` 로 등록된 이름 확인 |
 | `invalid_file` | 파일 파라미터 값이 잘못됨 | 서버에서 받은 값을 넣지 말고 로컬 파일 경로를 주어 직접 올린다 |
 | `server_disk_full` | 서버 저장 공간 부족 | 재시도하지 않는다. 사용자에게 ComfyUI 운영자에게 알리라고 안내 |
-| `unauthorized` | 인증 실패 | Access 값(Client ID · Client Secret)을 확인해 `comfy-run setup` 을 다시 실행. 계속 실패하면 사용자에게 안내 |
+| `unauthorized` | 인증 실패 | 에이전트가 Secret 을 입력하지 않는다. 사용자에게 위 설치 절의 `setup` 을 Access 값으로 다시 실행하라고 안내 |
 | `not_found` | 작업 · 결과가 없다 | 작업 ID 를 확인. 3일이 지났다면 다시 실행 |
 | `comfyui_unavailable` | 게이트웨이 뒤의 ComfyUI 가 응답하지 않는다 | 잠시 뒤 한 번 다시 시도하고, 계속되면 사용자에게 ComfyUI 운영자 문의를 안내 |
 
