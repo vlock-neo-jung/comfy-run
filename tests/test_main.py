@@ -40,6 +40,26 @@ class SetupTest(unittest.TestCase):
         self.assertIn("오류: 주소는 http://", err)
         self.assertFalse((self.home / ".config/comfy-run/config.json").exists())
 
+    def test_setup_requires_both_access_values(self):
+        code, _, err = self.run_main("setup", "--url", "https://g", "--access-client-id", "i")
+        self.assertEqual(code, 1)
+        self.assertIn("둘 다", err)
+        self.assertFalse((self.home / ".config/comfy-run/config.json").exists())
+
+    def test_setup_accepts_https_with_access(self):
+        code, out, _ = self.run_main("setup", "--url", "https://g", "--access-client-id", "i",
+                                     "--access-client-secret", "SECRET")
+        self.assertEqual(code, 0)
+        self.assertNotIn("SECRET", out)
+        self.assertIs(json.loads(out)["access"], True)
+        saved = json.loads((self.home / ".config/comfy-run/config.json").read_text())
+        self.assertEqual(saved["access_client_secret"], "SECRET")
+
+    def test_setup_accepts_https(self):
+        code, out, _ = self.run_main("setup", "--url", "https://g")
+        self.assertEqual(code, 0)
+        self.assertIs(json.loads(out)["access"], False)
+
 
 class RunArgsTest(unittest.TestCase):
     def test_split_run_args(self):
@@ -115,7 +135,7 @@ class UnexpectedErrorTest(unittest.TestCase):
         api = FakeApi(get={"/api/userdata/presets%2F.comfy-run.json": {"min_version": "0.1.0"}})
         def boom(api, args): raise RuntimeError("boom")
         err = io.StringIO()
-        with mock.patch.object(main_mod, "Api", lambda url: api), \
+        with mock.patch.object(main_mod, "Api", lambda url, **kw: api), \
              mock.patch.dict(main_mod.HANDLERS, {"list": boom}), \
              contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = main_mod.main(["list"])

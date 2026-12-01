@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 from comfy_run import __version__
 from comfy_run.api import Api, ComfyRunError
-from comfy_run.config import default_config_path, resolve_url, save_url
+from comfy_run.config import access_headers, default_config_path, resolve_access, resolve_url, save_config
 from comfy_run.jobs import get_job, queue_position, submit, wait
 from comfy_run.params import apply_values, parse_param_args, resolve_values
 from comfy_run.presets import fetch_specs, format_describe, list_presets, load_preset
@@ -96,6 +96,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("setup", help="접속 주소 저장")
     p.add_argument("--url", required=True, help="예: http://<호스트>:7005 또는 https://<게이트웨이 주소>")
+    p.add_argument("--access-client-id", help="Cloudflare Access 서비스 토큰 ID")
+    p.add_argument("--access-client-secret", help="Cloudflare Access 서비스 토큰 Secret")
 
     sub.add_parser("update", help="CLI 와 comfy-run 스킬 업데이트")
     return parser
@@ -140,11 +142,15 @@ def split_run_args(tokens: list[str]) -> tuple[list[str], str, bool, float]:
 def cmd_setup(args) -> int:
     url = args.url.strip()
     if not url.startswith(("http://", "https://")):
-        raise ComfyRunError(f"주소는 http:// 로 시작해야 합니다: {url}",
+        raise ComfyRunError(f"주소는 http:// 또는 https:// 로 시작해야 합니다: {url}",
                             hint="예: comfy-run setup --url http://<호스트>:7005")
+    client_id, secret = args.access_client_id, args.access_client_secret
+    if bool(client_id) != bool(secret):
+        raise ComfyRunError("--access-client-id 와 --access-client-secret 은 둘 다 줘야 합니다")
+    access = (client_id, secret) if client_id else None
     path = default_config_path()
-    save_url(url, path)
-    emit_json({"url": url.rstrip("/"), "config": str(path)})
+    save_config(path, url, access)
+    emit_json({"url": url.rstrip("/"), "access": access is not None, "config": str(path)})
     return 0
 
 
@@ -247,7 +253,9 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_setup(args)
         if args.command == "update":
             return run_update()
-        api = Api(resolve_url(os.environ, default_config_path()))
+        config_path = default_config_path()
+        api = Api(resolve_url(os.environ, config_path),
+                  headers=access_headers(resolve_access(os.environ, config_path)))
         if args.command in NOTICE_COMMANDS:
             notice = min_version_notice(api, __version__)
             if notice:

@@ -50,7 +50,7 @@ class NoticeInMainTest(unittest.TestCase):
         from comfy_run import main as main_mod
         api = FakeApi(get={NOTICE_PATH: {"min_version": "9.0.0"}, "/api/userdata?dir=presets": []})
         err = io.StringIO()
-        with mock.patch.object(main_mod, "Api", lambda url: api), \
+        with mock.patch.object(main_mod, "Api", lambda url, **kw: api), \
              contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main_mod.main(["list"]), 0)
         self.assertEqual(err.getvalue().count("comfy-run update"), 1)

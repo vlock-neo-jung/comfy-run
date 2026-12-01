@@ -38,10 +38,24 @@ class ConnectionFailed(ComfyRunError):
     """서버에 닿지 못했다. 잠시 뒤 다시 시도하면 될 수 있다."""
 
 
+class GatewayError(ComfyRunError):
+    """게이트웨이가 {"error": {"code", "message", "hint"}} 본문으로 답했다."""
+
+    def __init__(self, status: int, code: str, message: str, hint: str | None = None):
+        super().__init__(message, hint)
+        self.status = status
+        self.code = code
+
+
+class AuthFailed(ComfyRunError):
+    """서비스 토큰이 없거나 거부되었다."""
+
+
 class Api:
-    def __init__(self, base_url: str, timeout: float = 30.0):
+    def __init__(self, base_url: str, timeout: float = 30.0, headers: dict[str, str] | None = None):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.headers = dict(headers or {})
 
     # 공개 메서드
 
@@ -83,12 +97,13 @@ class Api:
                  headers: dict | None = None) -> bytes:
         url = self.base_url + path
         try:
-            req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+            req = urllib.request.Request(url, data=data, headers={**self.headers, **(headers or {})},
+                                         method=method)
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 return resp.read()
         except urllib.error.HTTPError as e:
             raw = e.read()
-            raise HttpError(e.code, _parse_body(raw), path.split("?")[0]) from None
+            raise _classify(e.code, _parse_body(raw), path.split("?")[0]) from None
         except ValueError:
             raise ComfyRunError(
                 f"ComfyUI 주소 형식이 잘못되었습니다: {self.base_url}",
@@ -102,6 +117,25 @@ class Api:
             f"ComfyUI 서버({self.base_url})에 연결할 수 없습니다",
             hint="comfy-run setup --url http://<호스트>:7005 로 주소를 확인하세요",
         )
+
+
+def _classify(status: int, body: Any, path: str) -> ComfyRunError:
+    err = body.get("error") if isinstance(body, dict) else None
+    if isinstance(err, dict) and isinstance(err.get("code"), str) and isinstance(err.get("message"), str):
+        hint = err.get("hint") if isinstance(err.get("hint"), str) else None
+        if err["code"] == "comfyui_unavailable":
+            return ConnectionFailed(err["message"], hint)
+        if status not in (401, 403):
+            return GatewayError(status, err["code"], err["message"], hint)
+    if status in (401, 403):
+        return AuthFailed(
+            f"서버가 인증을 거부했습니다 (HTTP {status})",
+            hint="서비스 토큰을 확인하세요: comfy-run setup --url <주소> "
+                 "--access-client-id <ID> --access-client-secret <Secret>",
+        )
+    if status in (502, 503, 504, 530):
+        return ConnectionFailed(f"서버가 잠시 응답하지 않습니다 (HTTP {status})")
+    return HttpError(status, body, path)
 
 
 def _with_query(path: str, params: dict | None) -> str:
