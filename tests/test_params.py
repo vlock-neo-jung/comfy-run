@@ -6,7 +6,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from comfy_run.api import ComfyRunError
-from comfy_run.params import apply_values, coerce, parse_param_args, resolve_values
+from comfy_run.params import (ParamError, apply_values, coerce, parse_param_args, resolve_values,
+                              validate_values)
 from comfy_run.presets import build_specs
 from test_presets import FIX, sample_preset
 
@@ -56,7 +57,7 @@ class ParamsTest(unittest.TestCase):
 
     def test_range_error(self):
         with self.assertRaises(ComfyRunError) as cm: coerce(self.specs["width"], "20000")
-        self.assertEqual(cm.exception.message, "--width: 최대 16384")
+        self.assertEqual(cm.exception.message, "--width: 받은 값 20000 이(가) 허용 범위 16~16384 밖입니다")
 
     def test_int_type_error(self):
         with self.assertRaises(ComfyRunError) as cm: coerce(self.specs["width"], "abc")
@@ -112,3 +113,55 @@ class ParamsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ValidateValuesTest(unittest.TestCase):
+    def setUp(self):
+        base = dict(node="1", input="x", file_kind=None, minimum=None, maximum=None, options=None,
+                    default=None, required=False, description="")
+        from comfy_run.presets import ParamSpec
+        self.specs = {
+            "scale": ParamSpec(name="scale", kind="FLOAT", **{**base, "minimum": 0.01, "maximum": 8}),
+            "steps": ParamSpec(name="steps", kind="INT", **{**base, "minimum": 1, "maximum": 50}),
+            "image": ParamSpec(name="image", kind="FILE", **{**base, "required": True, "file_kind": "image"}),
+            "prompt": ParamSpec(name="prompt", kind="TEXT", **base),
+            "flag": ParamSpec(name="flag", kind="BOOL", **base),
+            "mode": ParamSpec(name="mode", kind="CHOICE", **{**base, "options": ["a", "b"]}),
+        }
+
+    def test_coerce_out_of_range_is_param_error(self):
+        with self.assertRaises(ParamError) as cm:
+            coerce(self.specs["scale"], "100")
+        self.assertEqual(cm.exception.code, "param_out_of_range")
+        for part in ("--scale", "100", "8"):
+            self.assertIn(part, cm.exception.message)
+
+    def test_validate_values_ok(self):
+        values = {"scale": 2.0, "image": "external/k/a.png", "steps": 3, "flag": False, "mode": "b", "prompt": "x"}
+        self.assertEqual(validate_values(self.specs, values), values)
+
+    def test_validate_values_errors(self):
+        cases = [({"scale": 9, "image": "x"}, "param_out_of_range"),
+                 ({"steps": 0, "image": "x"}, "param_out_of_range"),
+                 ({"scale": True, "image": "x"}, "invalid_param"),
+                 ({"steps": 2.0, "image": "x"}, "invalid_param"),
+                 ({"steps": True, "image": "x"}, "invalid_param"),
+                 ({"nope": 1, "image": "x"}, "invalid_param"),
+                 ({}, "invalid_param"),
+                 ({"scale": float("nan"), "image": "x"}, "invalid_param"),
+                 ({"scale": float("inf"), "image": "x"}, "invalid_param"),
+                 ({"flag": 1, "image": "x"}, "invalid_param"),
+                 ({"prompt": 5, "image": "x"}, "invalid_param"),
+                 ({"mode": "c", "image": "x"}, "invalid_param"),
+                 ({"image": 3}, "invalid_param")]
+        for values, code in cases:
+            with self.subTest(values=values):
+                with self.assertRaises(ParamError) as cm:
+                    validate_values(self.specs, values)
+                self.assertEqual(cm.exception.code, code)
+
+    def test_validate_values_message_names_param_value_range(self):
+        with self.assertRaises(ParamError) as cm:
+            validate_values(self.specs, {"scale": 9, "image": "x"})
+        for part in ("scale", "9", "0.01", "8"):
+            self.assertIn(part, cm.exception.message)

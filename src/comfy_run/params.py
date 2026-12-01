@@ -11,6 +11,14 @@ from typing import Any
 from comfy_run.api import ComfyRunError
 from comfy_run.presets import ParamSpec
 
+class ParamError(ComfyRunError):
+    """파라미터 값이 잘못되었다. code: "param_out_of_range" | "invalid_param"."""
+
+    def __init__(self, message: str, code: str, hint: str | None = None):
+        super().__init__(message, hint=hint)
+        self.code = code
+
+
 BOOL_VALUES = {"true": True, "1": True, "yes": True, "false": False, "0": False, "no": False}
 MAX_HINT_OPTIONS = 20
 RANDOM_FALLBACK_MAX = 2**32 - 1
@@ -121,11 +129,49 @@ def prefix_outputs(workflow: dict, prefix: str) -> dict:
     return out
 
 
-def _check_range(spec: ParamSpec, value):
-    if spec.minimum is not None and value < spec.minimum:
-        raise ComfyRunError(f"--{spec.name}: 최소 {spec.minimum}")
-    if spec.maximum is not None and value > spec.maximum:
-        raise ComfyRunError(f"--{spec.name}: 최대 {spec.maximum}")
+def validate_values(specs: dict[str, ParamSpec], values: dict[str, Any]) -> dict[str, Any]:
+    """JSON 으로 받은 값을 검사해 그대로 돌려준다. FILE 은 문자열이면 통과한다(소유 확인은 호출자 몫)."""
+    for name in values:
+        if name not in specs:
+            raise ParamError(f"알 수 없는 파라미터: {name}", "invalid_param", hint=available_hint(specs))
+    missing = [n for n, s in specs.items() if s.required and n not in values]
+    if missing:
+        raise ParamError("필수 파라미터가 없습니다: " + ", ".join(missing), "invalid_param")
+    for name, value in values.items():
+        spec = specs[name]
+        shown = f"{name}: 받은 값 {value!r}"
+        if spec.kind == "INT":
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ParamError(f"{shown} - 정수가 필요합니다", "invalid_param")
+            _check_range(spec, value, name)
+        elif spec.kind == "FLOAT":
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ParamError(f"{shown} - 유한한 숫자가 필요합니다", "invalid_param")
+            _check_range(spec, value, name)
+        elif spec.kind == "BOOL":
+            if not isinstance(value, bool):
+                raise ParamError(f"{shown} - true 또는 false 가 필요합니다", "invalid_param")
+        elif spec.kind in ("TEXT", "FILE"):
+            if not isinstance(value, str):
+                raise ParamError(f"{shown} - 문자열이 필요합니다", "invalid_param")
+        elif spec.kind == "CHOICE":
+            if spec.options and value not in spec.options:
+                shown_opts = ", ".join(str(o) for o in spec.options[:MAX_HINT_OPTIONS])
+                raise ParamError(f"{shown} - 허용되지 않는 값입니다", "invalid_param",
+                                 hint=f"선택지: {shown_opts}")
+        else:
+            raise ParamError(f"{name}: 알 수 없는 파라미터 종류 {spec.kind}", "invalid_param")
+    return values
+
+
+def _check_range(spec: ParamSpec, value, label: str | None = None):
+    name = label or f"--{spec.name}"
+    if (spec.minimum is not None and value < spec.minimum) or \
+            (spec.maximum is not None and value > spec.maximum):
+        lo = "-∞" if spec.minimum is None else spec.minimum
+        hi = "∞" if spec.maximum is None else spec.maximum
+        raise ParamError(f"{name}: 받은 값 {value} 이(가) 허용 범위 {lo}~{hi} 밖입니다",
+                         "param_out_of_range")
     return value
 
 

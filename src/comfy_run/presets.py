@@ -166,10 +166,15 @@ def _build_spec(preset: Preset, name: str, cfg: dict, object_info: dict[str, dic
         default = "random"
 
     numeric = kind in ("INT", "FLOAT")
+    for key in ("min", "max"):
+        if key in cfg and not numeric:
+            raise internal_error(f"--{name}: {key} 는 INT · FLOAT 파라미터에만 쓸 수 있습니다")
+        if key in cfg and (isinstance(cfg[key], bool) or not isinstance(cfg[key], (int, float))):
+            raise internal_error(f"--{name}: {key} 는 숫자여야 합니다")
     return ParamSpec(
         name=name, node=node_id, input=input_name, kind=kind, file_kind=file_kind,
-        minimum=opts.get("min") if numeric else None,
-        maximum=opts.get("max") if numeric else None,
+        minimum=cfg.get("min", opts.get("min")) if numeric else None,
+        maximum=cfg.get("max", opts.get("max")) if numeric else None,
         options=options, default=default, required=bool(cfg.get("required", False)),
         description=str(cfg.get("description", "")),
     )

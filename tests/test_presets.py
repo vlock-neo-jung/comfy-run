@@ -49,6 +49,21 @@ class PresetsTest(unittest.TestCase):
         out = format_describe(self.preset, build_specs(self.preset, self.object_info))
         self.assertNotIn("기본 placeholder", out)
 
+    def test_min_max_override(self):
+        self.preset.params["cfg"] = {"node": "3", "input": "cfg", "min": 0.01, "max": 8}
+        s = build_specs(self.preset, self.object_info)
+        self.assertEqual((s["cfg"].kind, s["cfg"].minimum, s["cfg"].maximum), ("FLOAT", 0.01, 8))
+
+    def test_min_max_on_text_is_internal_error(self):
+        self.preset.params["prompt"]["max"] = 5
+        with self.assertRaises(ComfyRunError) as cm: build_specs(self.preset, self.object_info)
+        self.assertIn("프리셋 내부 오류", cm.exception.message)
+
+    def test_describe_shows_override_range(self):
+        self.preset.params["cfg"] = {"node": "3", "input": "cfg", "min": 0.01, "max": 8}
+        out = format_describe(self.preset, build_specs(self.preset, self.object_info))
+        self.assertIn("범위 0.01~8", out)
+
     def test_list_presets_filters(self):
         api = FakeApi(get={"/api/userdata?dir=presets": ["b.json", "a.json", ".comfy-run.json", "x.txt"],
                            "/api/userdata/presets%2Fa.json": {"description": "A 설명\n둘째 줄", "params": {}, "workflow": {}},
