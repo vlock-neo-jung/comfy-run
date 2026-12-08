@@ -1,6 +1,6 @@
 ---
 name: comfy-run
-description: Generate, edit or convert images, videos, music and 3D models (text-to-image, image editing, background removal, image-to-video, frame interpolation, upscaling, character animation, music, image-to-3D, …) on the user's ComfyUI server with the comfy-run CLI. Use whenever the user asks for image, video, music or 3D generation or editing with ComfyUI or local models.
+description: Generate, edit or convert images, videos, music, sound effects and 3D models (text-to-image, image editing, background removal, image-to-video, frame interpolation, upscaling, character animation, music, sound effects and ambience, image-to-3D, …) on the user's ComfyUI server with the comfy-run CLI. Use whenever the user asks for image, video, music, sound effect or 3D generation or editing with ComfyUI or local models.
 ---
 
 # comfy-run
